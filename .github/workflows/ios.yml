@@ -1,0 +1,93 @@
+name: iOS TestFlight (fastlane)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      # The same 6 organization secrets that Trio / iAPS / Loop use
+      TEAMID: ${{ secrets.TEAMID }}
+      FASTLANE_KEY_ID: ${{ secrets.FASTLANE_KEY_ID }}
+      FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
+      FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
+      GH_PAT: ${{ secrets.GH_PAT }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      # Bundle ID of this app: bg.samun.<TEAMID>.dnevnik
+      BUNDLE_ID: bg.samun.${{ secrets.TEAMID }}.dnevnik
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_HIDE_TIMESTAMP: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the secrets are available
+        run: |
+          for v in TEAMID FASTLANE_KEY_ID FASTLANE_ISSUER_ID FASTLANE_KEY GH_PAT MATCH_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Secret $v is empty. In the organization settings, give this repository access to it."
+              exit 1
+            fi
+          done
+
+      - name: Find the certificates in Match-Secrets (never creates new ones)
+        run: |
+          OWNER="$GITHUB_REPOSITORY_OWNER"
+          API="https://api.github.com/repos/$OWNER/Match-Secrets"
+          curl -sf -H "Authorization: Bearer $GH_PAT" "$API" > /dev/null || { echo "::error::Repository $OWNER/Match-Secrets was not found or GH_PAT has no access to it."; exit 1; }
+          BR=""
+          for b in $(curl -sf -H "Authorization: Bearer $GH_PAT" "$API/branches?per_page=100" | jq -r '.[].name'); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $GH_PAT" "$API/contents/certs?ref=$b")
+            if [ "$code" = "200" ]; then BR="$b"; break; fi
+          done
+          if [ -z "$BR" ]; then
+            echo "::error::No certificates found in Match-Secrets. Run a build of Trio or iAPS first, then try again."
+            exit 1
+          fi
+          echo "Using Match-Secrets branch: $BR"
+          echo "MATCH_GIT_BRANCH=$BR" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Generate the iOS project from the web app (Capacitor)
+        run: |
+          mkdir www
+          cp index.html www/index.html
+          echo '{"name":"samun","version":"1.0.0","private":true}' > package.json
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7 @capacitor/share@7 @capacitor/filesystem@7
+          cat > capacitor.config.json <<EOT
+          {"appId":"$BUNDLE_ID","appName":"Самун","webDir":"www","ios":{"contentInset":"never"}}
+          EOT
+          npx cap add ios
+          npx cap sync ios
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Снимки на хляба" $P
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string Снимки на хляба" $P
+          ICON=ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          if [ -f icon-1024.png ] && [ -f "$ICON" ]; then cp icon-1024.png "$ICON"; fi
+
+      - name: Build and upload to TestFlight
+        run: bundle exec fastlane ios beta
+
+      - name: Keep the build logs if it failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fastlane-logs
+          path: |
+            ~/Library/Logs/gym
+            ~/Library/Logs/fastlane
+          if-no-files-found: ignore
