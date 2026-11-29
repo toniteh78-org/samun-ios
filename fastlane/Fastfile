@@ -1,0 +1,80 @@
+default_platform(:ios)
+
+platform :ios do
+  desc "Build the Capacitor iOS app and upload it to TestFlight"
+  lane :beta do
+    root   = File.expand_path("..", __dir__)
+    bundle = ENV["BUNDLE_ID"]
+    team   = ENV["TEAMID"]
+    owner  = ENV["GITHUB_REPOSITORY_OWNER"]
+    UI.user_error!("BUNDLE_ID is missing") if bundle.to_s.empty?
+    UI.user_error!("TEAMID is missing") if team.to_s.empty?
+
+    api_key = app_store_connect_api_key(
+      key_id: ENV["FASTLANE_KEY_ID"],
+      issuer_id: ENV["FASTLANE_ISSUER_ID"],
+      key_content: ENV["FASTLANE_KEY"],
+      is_key_content_base64: false,
+      in_house: false
+    )
+
+    # Temporary keychain on the CI machine
+    setup_ci
+
+    # Same Match-Secrets repository that Trio / iAPS / Loop use.
+    # match reuses the existing certificate and adds ONE new profile for this bundle id.
+    # Nothing is deleted (this file never runs "match nuke").
+    match(
+      type: "appstore",
+      app_identifier: bundle,
+      team_id: team,
+      git_url: "https://github.com/#{owner}/Match-Secrets",
+      git_branch: ENV["MATCH_GIT_BRANCH"],
+      git_basic_authorization: Base64.strict_encode64("#{owner}:#{ENV['GH_PAT']}"),
+      api_key: api_key,
+      readonly: false,
+      force: false
+    )
+
+    profile_name = ENV["sigh_#{bundle}_appstore_profile-name"]
+    UI.user_error!("match did not return a profile name") if profile_name.to_s.empty?
+
+    ws   = "#{root}/ios/App/App.xcworkspace"
+    proj = "#{root}/ios/App/App.xcodeproj"
+
+    # Manual signing for the App target only (Pods keep their own settings)
+    update_code_signing_settings(
+      use_automatic_signing: false,
+      path: proj,
+      team_id: team,
+      targets: ["App"],
+      code_sign_identity: "Apple Distribution",
+      profile_name: profile_name,
+      bundle_identifier: bundle
+    )
+
+    build_number = latest_testflight_build_number(
+      api_key: api_key,
+      app_identifier: bundle,
+      initial_build_number: 0
+    ) + 1
+    increment_build_number(xcodeproj: proj, build_number: build_number)
+
+    project_args = File.exist?(ws) ? { workspace: ws } : { project: proj }
+    build_app(
+      **project_args,
+      scheme: "App",
+      configuration: "Release",
+      export_method: "app-store",
+      export_options: { provisioningProfiles: { bundle => profile_name } },
+      output_directory: "#{root}/build",
+      clean: true
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      app_identifier: bundle,
+      skip_waiting_for_build_processing: true
+    )
+  end
+end
