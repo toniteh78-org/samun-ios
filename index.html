@@ -88,6 +88,24 @@ details summary{display:flex;align-items:center;gap:6px}
 #xs .step-card:first-child{margin-top:8px}
 .g2>div{min-width:0}
 input[type=datetime-local],input[type=time]{min-width:0;max-width:100%}
+
+.native-only{display:none}.native .native-only{display:block}
+.sw{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:15px;color:var(--tx)}
+.sw input[type=checkbox]{width:22px;height:22px;padding:0;flex:none;accent-color:var(--ac)}
+.sw input[type=time],.sw input[type=number]{width:96px;flex:none}
+.toast{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));background:#3b2716;color:#fbf3e4;border-radius:14px;padding:12px 14px;z-index:900;display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.3);animation:fi .2s ease}
+.toast button{width:auto;background:none;color:#f3c07a;padding:0 4px;box-shadow:none;font-weight:700}
+.gal{position:fixed;inset:0;background:rgba(15,10,5,.96);z-index:1000;display:flex;flex-direction:column}
+.gal-sc{flex:1;display:flex;overflow-x:auto;scroll-snap-type:x mandatory}
+.gal-it{flex:none;width:100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center}
+.gal-it img{max-width:100%;max-height:100%;object-fit:contain}
+.gal-x{position:absolute;top:calc(env(safe-area-inset-top,0px) + 12px);right:14px;width:42px;height:42px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;font-size:24px;padding:0;box-shadow:none}
+.gal-n{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);left:0;right:0;text-align:center;color:#fff;font-size:13px}
+.step-card.ph{border-left:4px solid var(--phc,var(--ac));border-radius:6px 14px 14px 6px}
+#list .row{flex-wrap:wrap}
+#today h2{margin-bottom:2px}
+.td-line{padding:7px 0;border-bottom:1px dashed var(--bd);font-size:15px}.td-line:last-of-type{border-bottom:none}
+.td-big{font-size:17px;font-weight:700;color:var(--ac)}
 </style>
 </head>
 <body>
@@ -108,6 +126,8 @@ input[type=datetime-local],input[type=time]{min-width:0;max-width:100%}
 <h1><svg class="ic" style="width:30px;height:30px;color:var(--ac);vertical-align:-6px"><use href="#ic-wheat"/></svg> Квасен дневник</h1>
 
 <section id="t-b" class="on">
+<div class="c" id="today"><h2><svg class="ic" style="width:24px;height:24px;color:var(--ac);vertical-align:-5px"><use href="#ic-wheat"/></svg> <span id="td-greet">Днес</span></h2><div class="mu" id="td-date"></div><div id="today-body"></div>
+<div class="row"><button class="g" id="td-new" style="flex:1">＋ Ново печиво</button><button class="g" id="td-st" style="flex:1">Квас</button></div></div>
 <div class="c"><h2>Ново печиво</h2>
 <label>Избор</label>
 <div class="row" style="align-items:center;margin-top:0"><span id="kind-ic" class="kic"></span><select id="kind" autocomplete="off" style="flex:1"><option value="Хляб">Хляб</option><option value="Питка">Питка</option><option value="Багета">Багета</option><option value="Кроасан">Кроасан</option><option value="Панетоне">Панетоне</option><option value="Баница">Баница</option><option value="Пица">Пица</option></select></div>
@@ -171,6 +191,7 @@ input[type=datetime-local],input[type=time]{min-width:0;max-width:100%}
 <div class="mu">Хлябът изстива на решетка и се реже след това.</div></div>
 <div class="row" style="align-items:flex-end"><div class="fld" style="flex:1;min-width:0"><label>Влиза във фурната в</label><input id="bk-ov" type="time" style="height:38px;min-width:0;-webkit-appearance:none;appearance:none"></div><button class="g" id="bk-ovnow" style="white-space:nowrap;height:38px">⏱ Сега</button></div>
 <div class="pc" id="bk-out" style="margin-top:8px"></div>
+<div class="native-only"><div class="row" style="align-items:flex-end"><div class="fld" style="flex:1"><label>Първата стъпка е</label><select id="nt-day"><option value="auto">Автоматично</option><option value="-1">Вчера</option><option value="0">Днес</option><option value="1">Утре</option></select></div><button id="nt-plan" style="white-space:nowrap;height:42px">🔔 Планирай</button></div><div class="mu" id="nt-planmsg" style="margin-top:6px"></div></div>
 <div class="g2" style="margin-top:8px"><div><label>Вентилатор (във фаза 2)</label><select id="bk-fan"><option>Без вентилатор</option><option>С вентилатор</option></select></div>
 <div><label>Общо печене</label><div class="pc" id="bk-tot" style="margin:0"></div></div></div>
 <div class="mu" id="bk-hint" style="margin-top:6px"></div>
@@ -283,6 +304,16 @@ input[type=datetime-local],input[type=time]{min-width:0;max-width:100%}
 <button class="g" id="bk-sh2" style="margin-top:8px;display:none">📤 Сподели файла</button>
 <label style="margin-top:10px">Възстанови от файл</label><input type="file" id="bk-im" accept="application/json">
 <div class="mu" id="bk-msg" style="margin-top:6px"></div></div>
+<div class="c native-only" id="nt-card"><h2>Известия</h2><div class="mu" id="nt-state"></div>
+<label class="sw"><input type="checkbox" id="nt-on"> Известията са включени</label>
+<label class="sw"><input type="checkbox" id="nt-steps"> Стъпките на печенето</label>
+<label class="sw"><input type="checkbox" id="nt-oven"> Фурната (пусни, влиза, свали градусите, извади, режи)</label>
+<label class="sw"><input type="checkbox" id="nt-fold"> Таймерът за сгъвания</label>
+<label class="sw">Предупреждение преди стъпка <select id="nt-warn" style="width:auto;margin-left:auto"><option value="0">няма</option><option value="5">5 мин</option><option value="10">10 мин</option><option value="15">15 мин</option></select></label>
+<label class="sw"><input type="checkbox" id="nt-sd"> Квас всеки ден в <input type="time" id="nt-sdt" style="margin-left:auto"></label>
+<label class="sw"><input type="checkbox" id="nt-sa"> Квас след последното хранене, часа: <input type="number" id="nt-sah" inputmode="decimal" style="margin-left:auto"></label>
+<div class="row"><button class="g" id="nt-test" style="flex:1">Тест (5 сек)</button><button class="g" id="nt-cancel" style="flex:1">Откажи всички</button></div>
+<div class="pc" id="nt-list" style="margin-top:8px"></div></div>
 <div class="c"><h2>Размер на снимките</h2><select id="px"><option value="800">Малки (800 px)</option><option value="1000">Средни (1000 px)</option><option value="1400">Големи (1400 px)</option></select></div>
 <div class="c"><h2>Резервно копие</h2><button id="ex">Копирай данните</button>
 <label>Постави данни за импорт</label><textarea id="im" rows="3"></textarea>
@@ -506,7 +537,7 @@ return '<div class="c"><details><summary>'+kindIc(b.kind)+' '+esc(b.name)+' · '
 +'<div class="g2">'+['Коричка','Среда','Вкус','Аромат'].map(function(c,i){var o='<option>—</option>';for(var j=1;j<=5;j++)o+='<option'+(b['c'+i]==j?' selected':'')+'>'+j+'</option>';return '<div><label>'+c+' (1–5)</label><select data-id="'+b.id+'" data-f="c'+i+'">'+o+'</select></div>'}).join('')+'</div>'
 +'<label>Снимки (до 3)</label><input type="file" accept="image/*" multiple data-ph="'+b.id+'"><div class="phs" id="ph-'+b.id+'"></div>'
 +'<label>Бележки</label><textarea rows="3" data-id="'+b.id+'" data-f="notes">'+esc(b.notes)+'</textarea>'
-+'<div class="row"><button class="g" data-cp="'+b.id+'">Дублирай</button><button class="g" data-ics="'+b.id+'">📅 Календар</button><button class="g" data-del="'+b.id+'">Изтрий</button></div></details></div>'}).join('')}
++'<div class="row"><button class="g" data-cp="'+b.id+'">Дублирай</button><button class="g" data-ics="'+b.id+'">📅 Календар</button><button class="g native-only" data-nt="'+b.id+'">🔔 Известия</button><button class="g" data-del="'+b.id+'">Изтрий</button></div></details></div>'}).join('')}
 $('#list').onchange=function(e){var t=e.target,b=S.breads.find(function(x){return x.id==t.dataset.id});if(b){b[t.dataset.f]=t.dataset.f==='rating'?n(t.value):t.value;save();if(t.dataset.f==='rating')render()}};
 $('#list').onclick=function(e){var d=e.target.dataset;
 if(d.del&&confirm('Да изтрия ли хляба?')){S.del[d.del]=1;S.breads=S.breads.filter(function(x){return x.id!=d.del});save();render()}
@@ -989,6 +1020,137 @@ var _rr=recRender;recRender=function(){_rr();if(!S.recipes.length)$('#rec').inne
 var _q2=qr;qr=function(){_q2();if(!S.starter.length)$('#ql').innerHTML=emptyCard('Още няма записи за квас','Запиши първото хранене на кваса горе.')};
 render();recRender();qr();
 try{draftRestore()}catch(e){}finally{window.draftReady=true}
+</script>
+<script id="app2">
+(function(){
+var CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
+if(NATIVE)document.documentElement.classList.add('native');
+function P(n){return NATIVE&&CAP.Plugins&&CAP.Plugins[n]||null}
+S.nt=Object.assign({on:false,oven:true,steps:true,warn:0,fold:true,sd:false,sdt:'09:00',sa:false,sah:12},S.nt||{});
+var NT=S.nt;
+function pad(x){return('0'+x).slice(-2)}
+function clock(ms){var d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())}
+
+/* ---------- toast ---------- */
+function toast(msg,act){var old=document.querySelector('.toast');if(old)old.remove();var t=document.createElement('div');t.className='toast';t.innerHTML='<span>'+esc(msg)+'</span>'+(act?'<button>'+esc(act.label)+'</button>':'');document.body.appendChild(t);
+if(act)t.querySelector('button').onclick=function(){act.fn();t.remove()};setTimeout(function(){if(t.parentNode)t.remove()},act?6000:3500)}
+window.toast=toast;
+
+/* ---------- haptics ---------- */
+function hap(k){var H=P('Haptics');if(!H)return;try{if(k==='success')H.notification({type:'SUCCESS'});else H.impact({style:'LIGHT'})}catch(e){}}
+document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('button,summary'))hap('light')},true);
+['sv','sr'].forEach(function(id){var el=document.getElementById(id),o=el&&el.onclick;if(el&&o)el.onclick=function(){var r=o.apply(this,arguments);hap('success');return r}});
+
+/* ---------- notifications ---------- */
+function LN(){return P('LocalNotifications')}
+async function permOk(ask){var L=LN();if(!L)return false;try{var c=await L.checkPermissions();if(c.display==='granted')return true;if(!ask)return false;var r=await L.requestPermissions();return r.display==='granted'}catch(e){return false}}
+async function cancelRange(a,b){var L=LN();if(!L)return;try{var p=await L.getPending();var ids=(p.notifications||[]).filter(function(x){return x.id>=a&&x.id<=b}).map(function(x){return{id:x.id}});if(ids.length)await L.cancel({notifications:ids})}catch(e){}}
+async function sched(list){var L=LN();if(!L||!list.length)return false;try{await L.schedule({notifications:list});return true}catch(e){toast('Грешка при известията: '+((e&&e.message)||e));return false}}
+function by(a,b){return a.abs-b.abs}
+window.planEvents=function(xs,bake,name){var tt=stepTimes(xs),nums=stepNums(xs),b=normBake(bake),ev=[];
+ xs.forEach(function(x,i){var r=tt[i];if(!r.has)return;
+  ev.push({abs:r.abs,k:'step',title:name,step:x.n,body:nums[i]+'. '+x.n+(x.ra?' · '+x.ra:'')+(x.c?' · '+x.c+'°C':'')+(x.note?' — '+x.note:'')})});
+ if(b&&b.ov){var oa=ovAbs(xs,b.ov),pot=b.mode==='pot',sfx=name?' — '+name:'';
+  if(b.pm>0)ev.push({abs:oa-b.pm,k:'oven',title:'🔌 Пусни фурната',body:b.pd+'°C · загряване '+b.pm+' мин'+sfx});
+  ev.push({abs:oa,k:'oven',title:'🔥 Влиза във фурната',body:(pot?'С капак: ':'С пара: ')+b.d1+'°C · '+b.m1+' мин'+sfx});
+  if(b.m2>0)ev.push({abs:oa+b.m1,k:'oven',title:pot?'Махни капака':'Извади съда с водата',body:'Свали на '+b.d2+'°C за още '+b.m2+' мин'});
+  var oo=oa+bakeMin(b);ev.push({abs:oo,k:'oven',title:'🍞 Извади хляба!',body:name||''});
+  if(b.cm>0)ev.push({abs:oo+b.cm,k:'oven',title:'🧺 Може да режеш',body:'Хлябът изстина'+sfx})}
+ return ev.sort(by)};
+window.anchorEvents=function(ev,mode){var d=new Date();d.setHours(0,0,0,0);var base=d.getTime(),now=Date.now(),off=(mode&&mode!=='auto')?parseInt(mode)*864e5:0;
+ var list=ev.map(function(e){return{k:e.k,title:e.title,body:e.body,step:e.step,at:base+e.abs*60000+off}});
+ if((!mode||mode==='auto')&&list.length&&!list.some(function(e){return e.at>now+15000}))list.forEach(function(e){e.at+=864e5});
+ return list};
+async function schedulePlan(xs,bake,name){
+ if(!NT.on){toast('Включи известията от Още → Известия');return}
+ if(!(await permOk(true))){toast('Разреши известията: Настройки на iPhone → Самун');return}
+ var nm=name||'Самун',ev=anchorEvents(planEvents(xs,bake,nm),$('#nt-day').value),now=Date.now(),list=[],id=1000,warn=parseInt(NT.warn)||0;
+ await cancelRange(1000,1999);
+ ev.forEach(function(e){if(e.k==='step'&&!NT.steps)return;if(e.k==='oven'&&!NT.oven)return;if(e.at<=now+5000)return;
+  if(e.k==='step'&&warn>0&&e.at-warn*60000>now+5000)list.push({id:id++,title:'След '+warn+' мин',body:e.step+' — '+nm,schedule:{at:new Date(e.at-warn*60000)}});
+  list.push({id:id++,title:e.title,body:e.body,schedule:{at:new Date(e.at)}})});
+ list=list.slice(0,60);
+ if(!list.length){toast('Няма бъдещи часове за известия. Задай часове на стъпките.');return}
+ var ok=await sched(list);if(ok){var f=list.slice().sort(function(a,b){return a.schedule.at-b.schedule.at})[0];toast('Планирани известия: '+list.length+' · първото в '+clock(f.schedule.at));ntList()}
+}
+window.schedulePlan=schedulePlan;
+async function foldSchedule(){if(!NT.on||!NT.fold||!S.tm||!LN())return;if(!(await permOk(true)))return;await cancelRange(2000,2099);
+ var t=S.tm,list=[];for(var k=1;k<=Math.min(t.total,40);k++)list.push({id:2000+k,title:'Сгъване '+k+' от '+t.total,body:'Време е за сгъване на тестото',schedule:{at:new Date(t.end+(k-1)*t.min*60000)}});
+ await sched(list);ntList()}
+async function starterSchedule(){var L=LN();if(!L)return;await cancelRange(3000,3001);if(!NT.on)return;if(!(await permOk(false)))return;var list=[];
+ if(NT.sd&&NT.sdt){var hm=NT.sdt.split(':');list.push({id:3000,title:'Квас',body:'Време е за хранене на кваса',schedule:{on:{hour:parseInt(hm[0]),minute:parseInt(hm[1])},repeats:true}})}
+ if(NT.sa&&NT.sah>0&&S.starter&&S.starter.length){var at=S.starter[0].d+NT.sah*36e5;if(at>Date.now()+5000)list.push({id:3001,title:'Квас',body:'Минаха '+NT.sah+' ч от последното хранене',schedule:{at:new Date(at)}})}
+ await sched(list)}
+async function ntList(){var el=$('#nt-list');if(!el)return;var L=LN();if(!L){el.textContent='Известията работят само в приложението за iPhone.';return}
+ try{var p=await L.getPending(),a=(p.notifications||[]).filter(function(x){return x.schedule&&(x.schedule.at||x.schedule.on)}).sort(function(x,y){return new Date((x.schedule.at)||0)-new Date((y.schedule.at)||0)});
+  el.innerHTML=a.length?'<b>Чакащи: '+a.length+'</b><br>'+a.slice(0,14).map(function(x){var w=x.schedule.at?new Date(x.schedule.at).toLocaleString('bg-BG',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'всеки ден';return esc(w)+' — '+esc(x.title||'')+(x.body?' · '+esc(x.body):'')}).join('<br>')+(a.length>14?'<br>…':''):'Няма чакащи известия.'}catch(e){el.textContent='—'}}
+async function ntState(){var el=$('#nt-state');if(!el)return;if(!LN()){el.textContent='Известията не са налични.';return}var ok=await permOk(false);el.textContent=ok?'Разрешение: дадено ✅':'Разрешение: още не е дадено. Включи „Известията са включени“.'}
+function ntBind(){
+ [['nt-on','on'],['nt-steps','steps'],['nt-oven','oven'],['nt-fold','fold'],['nt-sd','sd'],['nt-sa','sa']].forEach(function(p){var el=$('#'+p[0]);if(!el)return;el.checked=!!NT[p[1]];el.onchange=async function(){
+  if(p[1]==='on'){if(this.checked){if(!(await permOk(true))){this.checked=false;NT.on=false;toast('Разреши известията: Настройки на iPhone → Самун → Известия');save();ntState();return}NT.on=true}else{NT.on=false;await cancelRange(1000,9999)}}
+  else NT[p[1]]=this.checked;
+  save();ntState();ntList();if(p[1]==='sd'||p[1]==='sa'||p[1]==='on')starterSchedule()}});
+ $('#nt-warn').value=String(NT.warn||0);$('#nt-warn').onchange=function(){NT.warn=parseInt(this.value)||0;save()};
+ $('#nt-sdt').value=NT.sdt||'09:00';$('#nt-sdt').onchange=function(){NT.sdt=this.value;save();starterSchedule()};
+ $('#nt-sah').value=NT.sah||12;$('#nt-sah').onchange=function(){NT.sah=n(this.value)||12;save();starterSchedule()};
+ $('#nt-test').onclick=async function(){if(!(await permOk(true))){toast('Разреши известията: Настройки на iPhone → Самун');return}
+  if(await sched([{id:9000,title:'Самун',body:'Известията работят ✅',schedule:{at:new Date(Date.now()+5000)}}]))toast('Ще получиш известие след 5 секунди. Може да заключиш екрана.')};
+ $('#nt-cancel').onclick=async function(){await cancelRange(1000,9999);toast('Всички чакащи известия са отказани');ntList()};
+ $('#nt-plan').onclick=function(){schedulePlan(getXs(),bkRead(),$('#nm').value.trim())};
+ document.querySelector('nav button[data-t=m]').addEventListener('click',function(){ntState();ntList()});
+ var tms=$('#tms'),otms=tms.onclick;tms.onclick=function(){otms&&otms.apply(this,arguments);foldSchedule()};
+ var tmx=$('#tmx'),otmx=tmx.onclick;tmx.onclick=function(){otmx&&otmx.apply(this,arguments);cancelRange(2000,2099)};
+ var qa=$('#qa'),oqa=qa.onclick;qa.onclick=function(){oqa&&oqa.apply(this,arguments);setTimeout(starterSchedule,80)};
+ $('#list').addEventListener('click',function(e){var d=e.target.dataset;if(!d.nt)return;var b=S.breads.find(function(x){return x.id==d.nt});if(b)schedulePlan(b.xs||[],b.bake,b.name)});
+ ntState();ntList();starterSchedule()}
+if(NATIVE)ntBind();
+
+/* ---------- Днес ---------- */
+function rel(ms){return 'след '+formatTimeMins(Math.max(1,Math.round(ms/60000)))}
+function todayRender(){var el=$('#today-body');if(!el)return;var now=Date.now(),h=new Date().getHours();
+ $('#td-greet').textContent=h<5?'Добра нощ':h<12?'Добро утро':h<18?'Добър ден':'Добър вечер';
+ $('#td-date').textContent=new Date().toLocaleDateString('bg-BG',{weekday:'long',day:'numeric',month:'long'});
+ var xs=getXs(),nm=$('#nm').value.trim()||'печивото',ev=anchorEvents(planEvents(xs,bkRead(),nm),'auto'),nx=ev.filter(function(e){return e.at>now})[0],L=[];
+ if(nx){var lab=nx.k==='step'?nx.step:nx.title;L.push('<div class="td-line">Следва<div class="td-big">'+esc(lab)+'</div><span class="mu">'+rel(nx.at-now)+' · в '+clock(nx.at)+'</span></div>')}
+ else L.push('<div class="td-line mu">Няма планирани стъпки. Задай часове на стъпките в „Ново печиво“.</div>');
+ if(S.tm&&$('#tmo'))L.push('<div class="td-line">⏱ '+esc($('#tmo').textContent)+'</div>');
+ var last=S.starter&&S.starter[0];
+ L.push('<div class="td-line">Квас: '+(last?'хранен преди <b>'+formatTimeMins(Math.round((now-last.d)/60000))+'</b>'+(last.pk?'':' · още без връх'):'още няма записи')+'</div>');
+ el.innerHTML=L.join('')}
+$('#td-new').onclick=function(){var e=$('#nm');e.scrollIntoView({behavior:'smooth',block:'center'});e.focus()};
+$('#td-st').onclick=function(){document.querySelector('nav button[data-t=s]').click();window.scrollTo(0,0)};
+todayRender();setInterval(todayRender,15000);document.addEventListener('visibilitychange',todayRender);
+var fc=document.querySelector('#t-b .c:nth-of-type(2)');
+['input','change','click'].forEach(function(ev){document.querySelector('#t-b').addEventListener(ev,function(){setTimeout(todayRender,60)})});
+
+/* ---------- фаза-акценти при печенето ---------- */
+(function(){var card=$('#bk-mode').closest('.c'),cs=card.querySelectorAll(':scope > .step-card'),col=['#c9972b','#b5651d','#b5523b','#7d8f3a'];cs.forEach(function(c,i){c.classList.add('ph');c.style.setProperty('--phc',col[i]||'var(--ac)')})})();
+
+/* ---------- галерия със снимки ---------- */
+document.addEventListener('click',function(e){var im=e.target.closest&&e.target.closest('.phs img');if(!im)return;
+ var imgs=[].slice.call(im.closest('.phs').querySelectorAll('img')),idx=imgs.indexOf(im),ov=document.createElement('div');ov.className='gal';
+ ov.innerHTML='<div class="gal-sc">'+imgs.map(function(i){return '<div class="gal-it"><img src="'+i.src+'" alt=""></div>'}).join('')+'</div><button class="gal-x">×</button><div class="gal-n"></div>';
+ document.body.appendChild(ov);var sc=ov.querySelector('.gal-sc');sc.scrollLeft=idx*sc.clientWidth;
+ function upd(){ov.querySelector('.gal-n').textContent=(Math.round(sc.scrollLeft/(sc.clientWidth||1))+1)+' / '+imgs.length}upd();sc.addEventListener('scroll',upd);
+ ov.addEventListener('click',function(ev){if(ev.target===ov||ev.target.className==='gal-x'||ev.target.tagName==='IMG')ov.remove()})});
+
+/* ---------- плъзгане за триене на стъпка ---------- */
+(function(){var xs=$('#xs'),card=null,sx=0,sy=0,dx=0,dy=0,on=false;
+ xs.addEventListener('touchstart',function(e){var c=e.target.closest('.step-card');if(!c||e.target.closest('input,select,textarea,button')){card=null;return}var t=e.touches[0];card=c;sx=t.clientX;sy=t.clientY;dx=0;dy=0;on=false},{passive:true});
+ xs.addEventListener('touchmove',function(e){if(!card)return;var t=e.touches[0];dx=t.clientX-sx;dy=t.clientY-sy;if(Math.abs(dy)>24&&!on){card=null;return}if(dx<-12){on=true;card.style.transform='translateX('+dx+'px)';card.style.opacity=String(Math.max(.35,1+dx/260))}},{passive:true});
+ xs.addEventListener('touchend',function(){if(!card)return;var c=card;card=null;
+  if(on&&dx<-90&&Math.abs(dy)<30){var par=c.parentNode,next=c.nextElementSibling;c.remove();renumber();draftSaveSoon();hap('success');
+   toast('Стъпката е изтрита',{label:'Върни',fn:function(){par.insertBefore(c,next);c.style.transform='';c.style.opacity='';renumber();draftSaveSoon()}})}
+  else{c.style.transform='';c.style.opacity=''}on=false})})();
+
+/* ---------- по-красиви графики ---------- */
+window.bars=function(v,l){var h=120,w=Math.max(v.length*38+16,240),m=Math.max.apply(null,v.concat([1])),avg=v.length?v.reduce(function(a,b){return a+b},0)/v.length:0;
+ var o='<div style="overflow-x:auto"><svg width="'+w+'" height="'+(h+40)+'" style="display:block"><defs><linearGradient id="bgr" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--ac);stop-opacity:.95"/><stop offset="1" style="stop-color:var(--ac);stop-opacity:.5"/></linearGradient></defs>';
+ [.25,.5,.75,1].forEach(function(g){var y=14+h-g*h;o+='<line x1="0" x2="'+w+'" y1="'+y+'" y2="'+y+'" stroke="currentColor" opacity=".09"/>'});
+ v.forEach(function(x,i){var bh=Math.max(2,Math.round(x/m*h)),cx=i*38+24;o+='<rect x="'+(cx-14)+'" y="'+(h-bh+14)+'" width="28" height="'+bh+'" rx="8" fill="url(#bgr)"/><text x="'+cx+'" y="'+(h-bh+9)+'" font-size="11" font-weight="600" text-anchor="middle" fill="currentColor">'+(Math.round(x*10)/10)+'</text><text x="'+cx+'" y="'+(h+32)+'" font-size="10" text-anchor="middle" fill="currentColor" opacity=".6">'+esc(l[i])+'</text>'});
+ if(v.length>1){var ya=14+h-avg/m*h;o+='<line x1="0" x2="'+w+'" y1="'+ya+'" y2="'+ya+'" stroke="var(--ac)" stroke-dasharray="4 4" opacity=".7"/><text x="'+(w-4)+'" y="'+(ya-4)+'" font-size="10" text-anchor="end" fill="var(--ac)">ср. '+(Math.round(avg*10)/10)+'</text>'}
+ return o+'</svg></div>'};
+})();
 </script>
 </body>
 </html>
