@@ -90,6 +90,7 @@ details summary{display:flex;align-items:center;gap:6px}
 input[type=datetime-local],input[type=time]{min-width:0;max-width:100%}
 
 .native-only{display:none}.native .native-only{display:block}
+.live-only{display:none}.live .live-only{display:block}
 .sw{display:flex;align-items:center;gap:10px;margin:10px 0 0;font-size:15px;color:var(--tx)}
 .sw input[type=checkbox]{width:22px;height:22px;padding:0;flex:none;accent-color:var(--ac)}
 .sw input[type=time],.sw input[type=number]{width:96px;flex:none}
@@ -127,7 +128,7 @@ input[type=datetime-local],input[type=time]{min-width:0;max-width:100%}
 
 <section id="t-b" class="on">
 <div class="c" id="today"><h2><svg class="ic" style="width:24px;height:24px;color:var(--ac);vertical-align:-5px"><use href="#ic-wheat"/></svg> <span id="td-greet">Днес</span></h2><div class="mu" id="td-date"></div><div id="today-body"></div>
-<div class="row"><button class="g" id="td-new" style="flex:1">＋ Ново печиво</button><button class="g" id="td-st" style="flex:1">Квас</button></div></div>
+<div class="row"><button class="g" id="td-new" style="flex:1">＋ Ново печиво</button><button class="g" id="td-st" style="flex:1">Квас</button><button class="g live-only" id="td-live" style="flex:1">🔒 Екран</button></div></div>
 <div class="c"><h2>Ново печиво</h2>
 <label>Избор</label>
 <div class="row" style="align-items:center;margin-top:0"><span id="kind-ic" class="kic"></span><select id="kind" autocomplete="off" style="flex:1"><option value="Хляб">Хляб</option><option value="Питка">Питка</option><option value="Багета">Багета</option><option value="Кроасан">Кроасан</option><option value="Панетоне">Панетоне</option><option value="Баница">Баница</option><option value="Пица">Пица</option></select></div>
@@ -313,6 +314,9 @@ input[type=datetime-local],input[type=time]{min-width:0;max-width:100%}
 <label class="sw"><input type="checkbox" id="nt-sd"> Квас всеки ден в <input type="time" id="nt-sdt" style="margin-left:auto"></label>
 <label class="sw"><input type="checkbox" id="nt-sa"> Квас след последното хранене, часа: <input type="number" id="nt-sah" inputmode="decimal" style="margin-left:auto"></label>
 <div class="row"><button class="g" id="nt-test" style="flex:1">Тест (5 сек)</button><button class="g" id="nt-cancel" style="flex:1">Откажи всички</button></div>
+<div class="live-only"><h2 style="margin-top:16px;font-size:16px">🔒 Заключен екран</h2><div class="mu">Показва следващите стъпки с живи отброители на заключения екран и в Dynamic Island. Върви до 8 часа. Пускай я, докато приложението е отворено.</div>
+<label class="sw"><input type="checkbox" id="nt-live"> Обновявай при отваряне на приложението</label>
+<div class="row"><button id="lv-start" style="flex:1">🔒 Покажи</button><button class="g" id="lv-end" style="flex:1">Спри</button></div></div>
 <div class="pc" id="nt-list" style="margin-top:8px"></div></div>
 <div class="c"><h2>Размер на снимките</h2><select id="px"><option value="800">Малки (800 px)</option><option value="1000">Средни (1000 px)</option><option value="1400">Големи (1400 px)</option></select></div>
 <div class="c"><h2>Резервно копие</h2><button id="ex">Копирай данните</button>
@@ -1066,9 +1070,9 @@ async function sched(list){var L=LN();if(!L||!list.length)return false;try{await
 function by(a,b){return a.abs-b.abs}
 window.planEvents=function(xs,bake,name){var tt=stepTimes(xs),b=normBake(bake),ev=[],sfx=name?' — '+name:'';
  xs.forEach(function(x,i){var r=tt[i];if(!r.has)return;var lab=emo(x.n)+' '+x.n;
-  ev.push({abs:r.abs,k:'step',i:i,step:x.n,label:lab,title:lab+(x.ra?' · '+x.ra:''),body:(name||'')+(x.c?(name?' · ':'')+'🌡 '+x.c+'°C':'')+(x.note?'\n📝 '+x.note:'')})});
+  ev.push({abs:r.abs,k:'step',i:i,step:x.n,label:lab,deg:(x.c?'🌡 '+x.c+'°C':''),title:lab+(x.ra?' · '+x.ra:''),body:(name||'')+(x.c?(name?' · ':'')+'🌡 '+x.c+'°C':'')+(x.note?'\n📝 '+x.note:'')})});
  if(b&&b.ov){var oa=ovAbs(xs,b.ov),pot=b.mode==='pot',oo=oa+bakeMin(b);
-  var add=function(abs,title,body){ev.push({abs:abs,k:'oven',label:title,title:title,body:body})};
+  var add=function(abs,title,body){ev.push({abs:abs,k:'oven',label:title,title:title,body:body,deg:(String(body).match(/🌡 [\d.,]+°C/)||[''])[0]})};
   if(b.pm>0)add(oa-b.pm,'🔌 Пусни фурната','🌡 '+b.pd+'°C · загряване '+b.pm+' мин'+sfx);
   add(oa,'🔥 Влиза във фурната',(pot?'С капак: ':'С пара: ')+'🌡 '+b.d1+'°C · '+b.m1+' мин'+sfx);
   if(b.m2>0)add(oa+b.m1,pot?'🍞 Махни капака':'🔥 Извади съда с водата','Свали на 🌡 '+b.d2+'°C за още '+b.m2+' мин');
@@ -1076,7 +1080,7 @@ window.planEvents=function(xs,bake,name){var tt=stepTimes(xs),b=normBake(bake),e
   if(b.cm>0)add(oo+b.cm,'🧺 Може да режеш','Хлябът изстина'+sfx)}
  return ev.sort(by)};
 window.anchorEvents=function(ev,mode){var d=new Date();d.setHours(0,0,0,0);var base=d.getTime(),now=Date.now(),off=(mode&&mode!=='auto')?parseInt(mode)*864e5:0;
- var list=ev.map(function(e){return{k:e.k,i:e.i,label:e.label,title:e.title,body:e.body,step:e.step,at:base+e.abs*60000+off}});
+ var list=ev.map(function(e){return{k:e.k,i:e.i,label:e.label,deg:e.deg,title:e.title,body:e.body,step:e.step,at:base+e.abs*60000+off}});
  if((!mode||mode==='auto')&&list.length&&!list.some(function(e){return e.at>now+15000}))list.forEach(function(e){e.at+=864e5});
  return list};
 async function schedulePlan(xs,bake,name){
@@ -1090,7 +1094,7 @@ async function schedulePlan(xs,bake,name){
   list.push({id:id++,title:e.title,body:((e.body||'')+nl).trim(),schedule:{at:new Date(e.at)}})});
  list=list.slice(0,60);
  if(!list.length){toast('Няма бъдещи часове за известия. Задай часове на стъпките.');return}
- var ok=await sched(list);if(ok){var f=list.slice().sort(function(a,b){return a.schedule.at-b.schedule.at})[0];toast('Планирани известия: '+list.length+' · първото в '+clock(f.schedule.at));ntList()}
+ var ok=await sched(list);if(ok){var f=list.slice().sort(function(a,b){return a.schedule.at-b.schedule.at})[0];toast('Планирани известия: '+list.length+' · първото в '+clock(f.schedule.at));ntList();if(LIVE&&NT.live!==false)liveStart(false)}
 }
 window.schedulePlan=schedulePlan;
 async function foldSchedule(){if(!NT.on||!NT.fold||!S.tm||!LN())return;if(!(await permOk(true)))return;await cancelRange(2000,2099);
@@ -1122,7 +1126,20 @@ function ntBind(){
  var qa=$('#qa'),oqa=qa.onclick;qa.onclick=function(){oqa&&oqa.apply(this,arguments);setTimeout(starterSchedule,80)};
  $('#list').addEventListener('click',function(e){var d=e.target.dataset;if(!d.nt)return;var b=S.breads.find(function(x){return x.id==d.nt});if(b)schedulePlan(b.xs||[],b.bake,b.name)});
  ntState();ntList();starterSchedule()}
-if(NATIVE)ntBind();
+var LIVE=P('LiveActivity');if(LIVE)document.documentElement.classList.add('live');
+function liveItems(){var now=Date.now(),nm=$('#nm').value.trim()||'Самун',ev=anchorEvents(planEvents(xsAll(),bkRead(),nm),$('#nt-day').value);
+ return ev.filter(function(e){return e.at>now-30000}).slice(0,4).map(function(e){return{label:e.label,detail:e.deg||'',at:String(e.at)}})}
+async function liveStart(manual){if(!LIVE)return;
+ try{var av=await LIVE.isAvailable();if(!av.available){if(manual)toast('Live Activity е изключена: Настройки → Самун → Live Activities');return}}catch(e){if(manual)toast('Live Activity не е налична: '+((e&&e.message)||e));return}
+ var it=liveItems();
+ if(!it.length){try{await LIVE.end()}catch(e){}NT.liveOn=false;save();if(manual)toast('Няма предстоящи стъпки с час.');return}
+ if(parseFloat(it[0].at)-Date.now()>7*36e5){if(manual)toast('Първото събитие е след над 7 часа. Пусни го по-късно (издържа 8 часа).');return}
+ try{await LIVE.start({title:$('#nm').value.trim()||'Самун',items:it});NT.liveOn=true;save();if(manual)toast('Заключеният екран е включен. Заключи телефона.')}catch(e){if(manual)toast('Грешка: '+((e&&e.message)||e))}}
+async function liveEnd(){if(!LIVE)return;try{await LIVE.end()}catch(e){}NT.liveOn=false;save();toast('Заключеният екран е спрян')}
+function liveInit(){if(!LIVE)return;var ck=$('#nt-live');if(ck){ck.checked=NT.live!==false;ck.onchange=function(){NT.live=this.checked;save()}}
+ $('#lv-start').onclick=function(){liveStart(true)};$('#lv-end').onclick=liveEnd;$('#td-live').onclick=function(){liveStart(true)};
+ document.addEventListener('visibilitychange',function(){if(!document.hidden&&NT.liveOn&&NT.live!==false)liveStart(false)})}
+if(NATIVE){ntBind();liveInit()}
 
 /* ---------- Днес ---------- */
 function fmtHMS(ms){var t=Math.max(0,Math.round(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),sc=t%60;return h+':'+pad(m)+':'+pad(sc)}
@@ -1148,7 +1165,7 @@ function tick(){var now=Date.now(),ev=anchorEvents(planEvents(xsAll(),bkRead(),'
  todayRender()}
 $('#td-new').onclick=function(){var e=$('#nm');e.scrollIntoView({behavior:'smooth',block:'center'});e.focus()};
 $('#td-st').onclick=function(){document.querySelector('nav button[data-t=s]').click();window.scrollTo(0,0)};
-window.APP_VER='2.3 · 30.11.2026';var av=$('#app-ver');if(av)av.textContent=APP_VER+(NATIVE?' · iPhone':' · уеб');
+window.APP_VER='2.4 · 01.12.2026';var av=$('#app-ver');if(av)av.textContent=APP_VER+(NATIVE?' · iPhone':' · уеб');
 tick();setInterval(tick,1000);document.addEventListener('visibilitychange',tick);
 ['input','change','click'].forEach(function(ev){document.querySelector('#t-b').addEventListener(ev,function(){setTimeout(tick,60)})});
 
