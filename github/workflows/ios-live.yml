@@ -1,1 +1,412 @@
+name: iOS TestFlight LIVE (Live Activity)
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      # The same 6 organization secrets that Trio / iAPS / Loop use
+      TEAMID: ${{ secrets.TEAMID }}
+      FASTLANE_KEY_ID: ${{ secrets.FASTLANE_KEY_ID }}
+      FASTLANE_ISSUER_ID: ${{ secrets.FASTLANE_ISSUER_ID }}
+      FASTLANE_KEY: ${{ secrets.FASTLANE_KEY }}
+      GH_PAT: ${{ secrets.GH_PAT }}
+      MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD }}
+      # Bundle ID of this app: bg.samun.<TEAMID>.dnevnik
+      BUNDLE_ID: bg.samun.${{ secrets.TEAMID }}.dnevnik
+      FASTLANE_SKIP_UPDATE_CHECK: "1"
+      FASTLANE_HIDE_TIMESTAMP: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check that the secrets are available
+        run: |
+          for v in TEAMID FASTLANE_KEY_ID FASTLANE_ISSUER_ID FASTLANE_KEY GH_PAT MATCH_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Secret $v is empty. In the organization settings, give this repository access to it."
+              exit 1
+            fi
+          done
+
+      - name: Find the certificates in Match-Secrets (never creates new ones)
+        run: |
+          OWNER="$GITHUB_REPOSITORY_OWNER"
+          API="https://api.github.com/repos/$OWNER/Match-Secrets"
+          curl -sf -H "Authorization: Bearer $GH_PAT" "$API" > /dev/null || { echo "::error::Repository $OWNER/Match-Secrets was not found or GH_PAT has no access to it."; exit 1; }
+          BR=""
+          for b in $(curl -sf -H "Authorization: Bearer $GH_PAT" "$API/branches?per_page=100" | jq -r '.[].name'); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" -H "Authorization: Bearer $GH_PAT" "$API/contents/certs?ref=$b")
+            if [ "$code" = "200" ]; then BR="$b"; break; fi
+          done
+          if [ -z "$BR" ]; then
+            echo "::error::No certificates found in Match-Secrets. Run a build of Trio or iAPS first, then try again."
+            exit 1
+          fi
+          echo "Using Match-Secrets branch: $BR"
+          echo "MATCH_GIT_BRANCH=$BR" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+
+      - name: Generate the iOS project from the web app (Capacitor)
+        run: |
+          mkdir www
+          cp index.html www/index.html
+          echo '{"name":"samun","version":"1.0.0","private":true}' > package.json
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/ios@7 @capacitor/share@7 @capacitor/filesystem@7 @capacitor/local-notifications@7 @capacitor/haptics@7
+          cat > capacitor.config.json <<EOT
+          {"appId":"$BUNDLE_ID","appName":"Самун","webDir":"www","ios":{"contentInset":"never"}}
+          EOT
+          npx cap add ios
+          npx cap sync ios
+          P=ios/App/App/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" $P
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Снимки на хляба" $P
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string Снимки на хляба" $P
+          ICON=ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          if [ -f icon-1024.png ] && [ -f "$ICON" ]; then cp icon-1024.png "$ICON"; fi
+          if [ -f splash-2732.png ]; then for f in ios/App/App/Assets.xcassets/Splash.imageset/*.png; do [ -f "$f" ] && cp splash-2732.png "$f"; done; fi
+
+      - name: Add the Live Activity extension to the Xcode project
+        run: |
+          set -e
+          mkdir -p ios/App/SamunLive
+          cat > ios/App/SamunLive/SamunAttributes.swift <<'EOF_NATIVE'
+          import ActivityKit
+          import Foundation
+
+          // Shared between the app and the widget extension.
+          struct SamunAttributes: ActivityAttributes {
+              public struct Item: Codable, Hashable {
+                  var label: String
+                  var detail: String
+                  var at: Date
+              }
+
+              public struct ContentState: Codable, Hashable {
+                  var title: String
+                  var items: [Item]
+              }
+
+              var name: String
+          }
+          EOF_NATIVE
+          cat > ios/App/SamunLive/SamunLiveWidget.swift <<'EOF_NATIVE'
+          import ActivityKit
+          import SwiftUI
+          import WidgetKit
+
+          @main
+          struct SamunLiveBundle: WidgetBundle {
+              var body: some Widget {
+                  SamunLiveWidget()
+              }
+          }
+
+          struct TimerText: View {
+              let at: Date
+
+              var body: some View {
+                  if at > Date.now {
+                      Text(timerInterval: Date.now...at, countsDown: true, showsHours: true)
+                          .monospacedDigit()
+                  } else {
+                      Text(verbatim: "сега")
+                  }
+              }
+          }
+
+          struct LockView: View {
+              let state: SamunAttributes.ContentState
+
+              var body: some View {
+                  VStack(alignment: .leading, spacing: 10) {
+                      Text(verbatim: "🍞 " + state.title)
+                          .font(.headline)
+                          .foregroundColor(.white)
+                      ForEach(Array(state.items.enumerated()), id: \.offset) { pair in
+                          let index = pair.offset
+                          let item = pair.element
+                          HStack(alignment: .firstTextBaseline) {
+                              VStack(alignment: .leading, spacing: 2) {
+                                  Text(verbatim: item.label)
+                                      .font(index == 0 ? .title3.bold() : .subheadline)
+                                      .foregroundColor(.white)
+                                      .lineLimit(1)
+                                  if !item.detail.isEmpty {
+                                      Text(verbatim: item.detail)
+                                          .font(.caption)
+                                          .foregroundColor(.white.opacity(0.7))
+                                  }
+                              }
+                              Spacer()
+                              VStack(alignment: .trailing, spacing: 0) {
+                                  TimerText(at: item.at)
+                                      .font(index == 0 ? .title2.bold() : .subheadline)
+                                      .foregroundColor(Color(red: 0.95, green: 0.75, blue: 0.45))
+                                  Text(item.at, style: .time)
+                                      .font(.caption2)
+                                      .foregroundColor(.white.opacity(0.7))
+                              }
+                          }
+                      }
+                  }
+                  .padding(16)
+              }
+          }
+
+          struct SamunLiveWidget: Widget {
+              var body: some WidgetConfiguration {
+                  ActivityConfiguration(for: SamunAttributes.self) { context in
+                      LockView(state: context.state)
+                          .activityBackgroundTint(Color(red: 0.23, green: 0.15, blue: 0.09))
+                          .activitySystemActionForegroundColor(.white)
+                  } dynamicIsland: { context in
+                      DynamicIsland {
+                          DynamicIslandExpandedRegion(.leading) {
+                              Text(verbatim: "🍞").font(.title2)
+                          }
+                          DynamicIslandExpandedRegion(.trailing) {
+                              if let first = context.state.items.first {
+                                  TimerText(at: first.at)
+                                      .font(.title3.bold())
+                              }
+                          }
+                          DynamicIslandExpandedRegion(.center) {
+                              Text(verbatim: context.state.items.first?.label ?? context.state.title)
+                                  .lineLimit(1)
+                          }
+                          DynamicIslandExpandedRegion(.bottom) {
+                              VStack(alignment: .leading, spacing: 4) {
+                                  ForEach(Array(context.state.items.dropFirst().prefix(2).enumerated()), id: \.offset) { pair in
+                                      HStack {
+                                          Text(verbatim: pair.element.label)
+                                              .font(.footnote)
+                                              .lineLimit(1)
+                                          Spacer()
+                                          TimerText(at: pair.element.at)
+                                              .font(.footnote)
+                                      }
+                                  }
+                              }
+                          }
+                      } compactLeading: {
+                          Text(verbatim: "🍞")
+                      } compactTrailing: {
+                          if let first = context.state.items.first {
+                              TimerText(at: first.at)
+                                  .frame(maxWidth: 62)
+                          }
+                      } minimal: {
+                          Text(verbatim: "🍞")
+                      }
+                  }
+              }
+          }
+          EOF_NATIVE
+          cat > ios/App/SamunLive/Info.plist <<'EOF_NATIVE'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+          	<key>CFBundleDevelopmentRegion</key>
+          	<string>$(DEVELOPMENT_LANGUAGE)</string>
+          	<key>CFBundleDisplayName</key>
+          	<string>Самун</string>
+          	<key>CFBundleExecutable</key>
+          	<string>$(EXECUTABLE_NAME)</string>
+          	<key>CFBundleIdentifier</key>
+          	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+          	<key>CFBundleInfoDictionaryVersion</key>
+          	<string>6.0</string>
+          	<key>CFBundleName</key>
+          	<string>$(PRODUCT_NAME)</string>
+          	<key>CFBundlePackageType</key>
+          	<string>$(PRODUCT_BUNDLE_PACKAGE_TYPE)</string>
+          	<key>CFBundleShortVersionString</key>
+          	<string>$(MARKETING_VERSION)</string>
+          	<key>CFBundleVersion</key>
+          	<string>$(CURRENT_PROJECT_VERSION)</string>
+          	<key>NSExtension</key>
+          	<dict>
+          		<key>NSExtensionPointIdentifier</key>
+          		<string>com.apple.widgetkit-extension</string>
+          	</dict>
+          </dict>
+          </plist>
+          EOF_NATIVE
+          cat > ios/App/App/LiveActivityPlugin.swift <<'EOF_NATIVE'
+          import ActivityKit
+          import Capacitor
+          import Foundation
+
+          @objc(LiveActivityPlugin)
+          public class LiveActivityPlugin: CAPPlugin, CAPBridgedPlugin {
+              public let identifier = "LiveActivityPlugin"
+              public let jsName = "LiveActivity"
+              public let pluginMethods: [CAPPluginMethod] = [
+                  CAPPluginMethod(name: "isAvailable", returnType: CAPPluginReturnPromise),
+                  CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
+                  CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise)
+              ]
+
+              private func parseState(_ call: CAPPluginCall) -> SamunAttributes.ContentState? {
+                  let title = call.getString("title") ?? "Самун"
+                  guard let raw = call.getArray("items", JSObject.self) else { return nil }
+                  var items: [SamunAttributes.Item] = []
+                  for d in raw.prefix(4) {
+                      let label = (d["label"] as? String) ?? ""
+                      let detail = (d["detail"] as? String) ?? ""
+                      var ms: Double = 0
+                      if let s = d["at"] as? String, let v = Double(s) {
+                          ms = v
+                      } else if let n = d["at"] as? NSNumber {
+                          ms = n.doubleValue
+                      }
+                      items.append(SamunAttributes.Item(label: label, detail: detail, at: Date(timeIntervalSince1970: ms / 1000.0)))
+                  }
+                  return SamunAttributes.ContentState(title: title, items: items)
+              }
+
+              @objc func isAvailable(_ call: CAPPluginCall) {
+                  call.resolve(["available": ActivityAuthorizationInfo().areActivitiesEnabled])
+              }
+
+              @objc func start(_ call: CAPPluginCall) {
+                  guard let state = parseState(call) else {
+                      call.reject("Невалидни данни")
+                      return
+                  }
+                  Task {
+                      let content = ActivityContent(state: state, staleDate: nil)
+                      if let existing = Activity<SamunAttributes>.activities.first {
+                          await existing.update(content)
+                          call.resolve(["id": existing.id, "updated": true])
+                          return
+                      }
+                      do {
+                          let activity = try Activity<SamunAttributes>.request(
+                              attributes: SamunAttributes(name: state.title),
+                              content: content,
+                              pushType: nil
+                          )
+                          call.resolve(["id": activity.id, "updated": false])
+                      } catch {
+                          call.reject("Live Activity: \(error.localizedDescription)")
+                      }
+                  }
+              }
+
+              @objc func end(_ call: CAPPluginCall) {
+                  Task {
+                      for activity in Activity<SamunAttributes>.activities {
+                          await activity.end(nil, dismissalPolicy: .immediate)
+                      }
+                      call.resolve()
+                  }
+              }
+          }
+          EOF_NATIVE
+          cat > ios/App/App/MainViewController.swift <<'EOF_NATIVE'
+          import Capacitor
+          import UIKit
+
+          class MainViewController: CAPBridgeViewController {
+              override open func capacitorDidLoad() {
+                  bridge?.registerPluginInstance(LiveActivityPlugin())
+              }
+          }
+          EOF_NATIVE
+          mkdir -p native
+          cat > native/add_live_activity.rb <<'EOF_RUBY'
+          # Adds the Live Activity widget extension to the Capacitor-generated Xcode project.
+          require 'xcodeproj'
+
+          proj_path = 'ios/App/App.xcodeproj'
+          bundle    = ENV.fetch('BUNDLE_ID')
+          team      = ENV['TEAMID']
+
+          project = Xcodeproj::Project.open(proj_path)
+          app = project.targets.find { |t| t.name == 'App' }
+          abort('App target not found') if app.nil?
+
+          # Live Activities need iOS 16.2
+          app.build_configurations.each do |c|
+            c.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '16.2'
+          end
+
+          # Widget extension target
+          ext = project.new_target(:app_extension, 'SamunLive', :ios, '16.2')
+          ext.build_configurations.each do |c|
+            s = c.build_settings
+            s['PRODUCT_BUNDLE_IDENTIFIER'] = "#{bundle}.live"
+            s['PRODUCT_NAME'] = '$(TARGET_NAME)'
+            s['INFOPLIST_FILE'] = 'SamunLive/Info.plist'
+            s['GENERATE_INFOPLIST_FILE'] = 'NO'
+            s['SWIFT_VERSION'] = '5.0'
+            s['TARGETED_DEVICE_FAMILY'] = '1'
+            s['SKIP_INSTALL'] = 'YES'
+            s['MARKETING_VERSION'] = '1.0'
+            s['CURRENT_PROJECT_VERSION'] = '1'
+            s['LD_RUNPATH_SEARCH_PATHS'] = ['$(inherited)', '@executable_path/Frameworks', '@executable_path/../../Frameworks']
+            s['CODE_SIGN_STYLE'] = 'Manual'
+            s['DEVELOPMENT_TEAM'] = team unless team.nil? || team.empty?
+          end
+
+          # Files of the extension (shared attributes + widget UI)
+          live_group = project.main_group.new_group('SamunLive', 'SamunLive')
+          attrs  = live_group.new_file('SamunAttributes.swift')
+          widget = live_group.new_file('SamunLiveWidget.swift')
+          live_group.new_file('Info.plist')
+          ext.add_file_references([attrs, widget])
+
+          # Files of the app (plugin + view controller; attributes are shared)
+          app_group = project.main_group['App'] || project.main_group.new_group('App', 'App')
+          plugin = app_group.new_file('LiveActivityPlugin.swift')
+          mainvc = app_group.new_file('MainViewController.swift')
+          app.add_file_references([plugin, mainvc, attrs])
+
+          # Embed the extension into the app and make the app depend on it
+          embed = app.new_copy_files_build_phase('Embed Foundation Extensions')
+          embed.symbol_dst_subfolder_spec = :plug_ins
+          build_file = embed.add_file_reference(ext.product_reference, true)
+          build_file.settings = { 'ATTRIBUTES' => ['RemoveHeadersOnCopy'] }
+          app.add_dependency(ext)
+
+          project.save
+          puts 'Live Activity extension added: ' + "#{bundle}.live"
+          EOF_RUBY
+          SB=ios/App/App/Base.lproj/Main.storyboard
+          echo "--- storyboard before ---"; grep -n "customClass" "$SB" || true
+          sed -i '' 's/customClass="CAPBridgeViewController"/customClass="MainViewController"/; s/customModule="Capacitor"/customModule="App"/' "$SB"
+          echo "--- storyboard after ---"; grep -n "customClass" "$SB" || true
+          grep -q 'customClass="MainViewController"' "$SB" || { echo "::error::Could not point the storyboard to MainViewController"; exit 1; }
+          /usr/libexec/PlistBuddy -c "Add :NSSupportsLiveActivities bool true" ios/App/App/Info.plist
+          bundle exec ruby native/add_live_activity.rb
+
+      - name: Build and upload to TestFlight (with Live Activity)
+        run: bundle exec fastlane ios live
+
+      - name: Keep the build logs if it failed
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fastlane-logs
+          path: |
+            ~/Library/Logs/gym
+            ~/Library/Logs/fastlane
+          if-no-files-found: ignore
 
