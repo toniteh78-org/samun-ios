@@ -63,6 +63,7 @@ jobs:
 
       - name: Generate the iOS project from the web app (Capacitor)
         run: |
+          rm -rf www ios
           mkdir www
           cp index.html www/index.html
           echo '{"name":"samun","version":"1.0.0","private":true}' > package.json
@@ -396,6 +397,7 @@ jobs:
           grep -q 'customClass="MainViewController"' "$SB" || { echo "::error::Could not point the storyboard to MainViewController"; exit 1; }
           /usr/libexec/PlistBuddy -c "Add :NSSupportsLiveActivities bool true" ios/App/App/Info.plist
           bundle exec ruby native/add_live_activity.rb
+          npx cap sync ios
 
       - name: Build and upload to TestFlight (with Live Activity)
         run: bundle exec fastlane ios live
