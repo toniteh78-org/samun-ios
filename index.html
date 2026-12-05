@@ -305,7 +305,7 @@ input[type=datetime-local],input[type=time]{min-width:0;max-width:100%}
 <button class="g" id="bk-sh2" style="margin-top:8px;display:none">📤 Сподели файла</button>
 <label style="margin-top:10px">Възстанови от файл</label><input type="file" id="bk-im" accept="application/json">
 <div class="mu" id="bk-msg" style="margin-top:6px"></div></div>
-<div class="c native-only" id="nt-card"><h2>Известия</h2><div class="mu" id="nt-state"></div>
+<div class="c native-only" id="nt-card"><h2>Известия</h2><div class="mu" id="nt-state"></div><div class="mu" id="nt-diag" style="margin-top:4px"></div>
 <label class="sw"><input type="checkbox" id="nt-on"> Известията са включени</label>
 <label class="sw"><input type="checkbox" id="nt-steps"> Стъпките на печенето</label>
 <label class="sw"><input type="checkbox" id="nt-oven"> Фурната (пусни, влиза, свали градусите, извади, режи)</label>
@@ -356,6 +356,9 @@ var STEP_OPTS=['Приготвяне на левейн','Автолиза','Фе
 var KIC={'Хляб':'bread','Питка':'pitka','Багета':'baguette','Кроасан':'croissant','Панетоне':'panettone','Баница':'banitsa','Пица':'pizza'};
 function kindIc(k){return '<svg class="ic ic-k" aria-hidden="true"><use href="#ic-'+(KIC[k]||'bread')+'"/></svg>'}
 var STAGE={'Приготвяне на левейн':'lev','Автолиза':'mix','Ферментолиза':'mix','Начало на добавяне на кваса':'mix','Замесване':'mix','Добавяне на солта':'mix','Край на замесване':'mix','Lamination (Ламиниране)':'bulk','Stretch & Fold':'bulk','Coil Fold':'bulk','Топла ферментация':'bulk','Pre-shape (Преформиране)':'shape','Final Shape (Финално)':'shape','Прибиране в хладилник':'cold','Окръгляне':'shape','Отпускане':'bulk','Разточване':'shape','Финално отпускане':'bulk'};
+window.NP=(function(){var cache={};return function(n){var C=window.Capacitor;if(!C||!C.isNativePlatform||!C.isNativePlatform())return null;if(n in cache)return cache[n];var r=null;
+ try{if(C.isPluginAvailable&&!C.isPluginAvailable(n))r=null;else if(C.registerPlugin)r=C.registerPlugin(n);else r=(C.Plugins&&C.Plugins[n])||null}catch(e){r=(C.Plugins&&C.Plugins[n])||null}
+ cache[n]=r;return r}})();
 var EMO={'Приготвяне на левейн':'🫙','Автолиза':'🌾','Ферментолиза':'🫧','Начало на добавяне на кваса':'🥄','Замесване':'🥣','Добавяне на солта':'🧂','Край на замесване':'✅','Lamination (Ламиниране)':'🫓','Stretch & Fold':'🤲','Coil Fold':'🌀','Pre-shape (Преформиране)':'🤏','Final Shape (Финално)':'🥖','Топла ферментация':'☀️','Прибиране в хладилник':'❄️','Окръгляне':'⚪','Отпускане':'😌','Разточване':'📏','Финално отпускане':'😌'};
 function emo(n){return EMO[n]||'🔹'}
 function emptyCard(t,sub){return '<div class="empty"><svg class="ic"><use href="#ic-wheat"/></svg><div><b>'+t+'</b><div class="mu">'+sub+'</div></div></div>'}
@@ -962,8 +965,8 @@ function bkMsg(t){$('#bk-msg').textContent=t}
 function bkFile(){return pAll(null).then(function(ph){return new File([JSON.stringify({app:'samun',v:1,exported:Date.now(),state:S,photos:ph})],'samun-backup-'+new Date().toISOString().slice(0,10)+'.json',{type:'application/json'})})}
 function bkDownload(f){var u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=f.name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000)}
 $('#bk-ex').onclick=function(){bkMsg('Подготвяне…');bkFile().then(function(f){window.BKF=f;
-var CAP=window.Capacitor;if(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform()&&CAP.Plugins&&CAP.Plugins.Filesystem&&CAP.Plugins.Share){
- f.text().then(function(txt){return CAP.Plugins.Filesystem.writeFile({path:f.name,data:txt,directory:'CACHE',encoding:'utf8'})}).then(function(r){return CAP.Plugins.Share.share({title:'Самун — резервно копие',url:r.uri,dialogTitle:'Запази копието'})}).then(function(){bkMsg('Готово.')}).catch(function(e){bkMsg('Грешка при споделяне: '+((e&&e.message)||e))});return}
+var FSP=NP('Filesystem'),SHP=NP('Share');if(FSP&&SHP){
+ f.text().then(function(txt){return FSP.writeFile({path:f.name,data:txt,directory:'CACHE',encoding:'utf8'})}).then(function(r){return SHP.share({title:'Самун — резервно копие',url:r.uri,dialogTitle:'Запази копието'})}).then(function(){bkMsg('Готово.')}).catch(function(e){bkMsg('Грешка при споделяне: '+((e&&e.message)||e))});return}
 if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Самун — резервно копие'}).then(function(){bkMsg('Готово.')}).catch(function(e){if(e&&e.name==='AbortError'){bkMsg('');return}$('#bk-sh2').style.display='block';bkMsg('Натисни „Сподели файла“ по-долу.')})}
 else{bkDownload(f);bkMsg('Файлът е изтеглен (Файлове → Изтегляния).')}})};
 $('#bk-sh2').onclick=function(){if(!window.BKF)return;navigator.share({files:[window.BKF],title:'Самун — резервно копие'}).then(function(){bkMsg('Готово.');$('#bk-sh2').style.display='none'}).catch(function(e){if(e&&e.name!=='AbortError'){bkDownload(window.BKF);bkMsg('Опитах да го изтегля като файл.')}})};
@@ -1029,7 +1032,7 @@ fill(d.fl||[],d.w||'',d.s||'',d.sa||'',d.sh||'100',d.ex||[],d.xs||[],d.bake||nul
 if(!document.querySelector('#fl .row')){addF();addF()}
 ['w','s','sa'].forEach(function(k){if(d.im&&d.im[k]==='%'){window.inMode[k]='%';var el=$('#toggle-'+(k==='sa'?'sa':k));el.textContent='%';el.style.background='var(--ac)';el.style.color='var(--on)'}$('#'+k).value=d[k]||''});
 $('#nm').value=d.name||'';$('#rn').value=d.rn||'';calc()}
-(function(){var card=document.querySelector('#t-b .c');
+(function(){var card=document.querySelector('#nm').closest('.c');
 card.addEventListener('input',draftSaveSoon);card.addEventListener('change',draftSaveSoon);
 card.addEventListener('click',function(e){var id=e.target.id;if(id==='sv'||id==='sr'||id==='rst')return;draftSaveSoon()})})();
 $('#rst').onclick=function(){if(!confirm('Да изчистя ли формата?'))return;
@@ -1046,7 +1049,7 @@ try{draftRestore()}catch(e){}finally{window.draftReady=true}
 (function(){
 var CAP=window.Capacitor,NATIVE=!!(CAP&&CAP.isNativePlatform&&CAP.isNativePlatform());
 if(NATIVE)document.documentElement.classList.add('native');
-function P(n){return NATIVE&&CAP.Plugins&&CAP.Plugins[n]||null}
+function P(n){return NP(n)}
 S.nt=Object.assign({on:false,oven:true,steps:true,warn:0,fold:true,sd:false,sdt:'09:00',sa:false,sah:12},S.nt||{});
 var NT=S.nt;
 function pad(x){return('0'+x).slice(-2)}
@@ -1064,6 +1067,7 @@ document.addEventListener('click',function(e){if(e.target.closest&&e.target.clos
 
 /* ---------- notifications ---------- */
 function LN(){return P('LocalNotifications')}
+function permMsg(){return LN()?'Разреши известията: Настройки на iPhone → Самун → Известия':'Известията не са налични в този билд (липсва плъгинът). Качи последния index.html и билдни наново.'}
 async function permOk(ask){var L=LN();if(!L)return false;try{var c=await L.checkPermissions();if(c.display==='granted')return true;if(!ask)return false;var r=await L.requestPermissions();return r.display==='granted'}catch(e){return false}}
 async function cancelRange(a,b){var L=LN();if(!L)return;try{var p=await L.getPending();var ids=(p.notifications||[]).filter(function(x){return x.id>=a&&x.id<=b}).map(function(x){return{id:x.id}});if(ids.length)await L.cancel({notifications:ids})}catch(e){}}
 async function sched(list){var L=LN();if(!L||!list.length)return false;try{await L.schedule({notifications:list});return true}catch(e){toast('Грешка при известията: '+((e&&e.message)||e));return false}}
@@ -1085,7 +1089,7 @@ window.anchorEvents=function(ev,mode){var d=new Date();d.setHours(0,0,0,0);var b
  return list};
 async function schedulePlan(xs,bake,name){
  if(!NT.on){toast('Включи известията от Още → Известия');return}
- if(!(await permOk(true))){toast('Разреши известията: Настройки на iPhone → Самун');return}
+ if(!(await permOk(true))){toast(permMsg());return}
  var ev=anchorEvents(planEvents(xs,bake,name||''),$('#nt-day').value),now=Date.now(),list=[],id=1000,warn=parseInt(NT.warn)||0;
  await cancelRange(1000,1999);
  ev.forEach(function(e,j){if(e.k==='step'&&!NT.steps)return;if(e.k==='oven'&&!NT.oven)return;if(e.at<=now+5000)return;
@@ -1107,16 +1111,18 @@ async function starterSchedule(){var L=LN();if(!L)return;await cancelRange(3000,
 async function ntList(){var el=$('#nt-list');if(!el)return;var L=LN();if(!L){el.textContent='Известията работят само в приложението за iPhone.';return}
  try{var p=await L.getPending(),a=(p.notifications||[]).filter(function(x){return x.schedule&&(x.schedule.at||x.schedule.on)}).sort(function(x,y){return new Date((x.schedule.at)||0)-new Date((y.schedule.at)||0)});
   el.innerHTML=a.length?'<b>Чакащи: '+a.length+'</b><br>'+a.slice(0,14).map(function(x){var w=x.schedule.at?new Date(x.schedule.at).toLocaleString('bg-BG',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'всеки ден';return esc(w)+' — '+esc(x.title||'')+(x.body?' · '+esc(x.body):'')}).join('<br>')+(a.length>14?'<br>…':''):'Няма чакащи известия.'}catch(e){el.textContent='—'}}
-async function ntState(){var el=$('#nt-state');if(!el)return;if(!LN()){el.textContent='Известията не са налични.';return}var ok=await permOk(false);el.textContent=ok?'Разрешение: дадено ✅':'Разрешение: още не е дадено. Включи „Известията са включени“.'}
+function ntDiag(){var el=$('#nt-diag');if(!el)return;var chk=function(n,l){return (P(n)?'✔ ':'✖ ')+l};
+ el.textContent='Плъгини: '+[chk('LocalNotifications','известия'),chk('Haptics','вибрация'),chk('Filesystem','файлове'),chk('Share','споделяне'),chk('LiveActivity','Live')].join(' · ')}
+async function ntState(){ntDiag();var el=$('#nt-state');if(!el)return;if(!LN()){el.textContent='Известията не са налични.';return}var ok=await permOk(false);el.textContent=ok?'Разрешение: дадено ✅':'Разрешение: още не е дадено. Включи „Известията са включени“.'}
 function ntBind(){
  [['nt-on','on'],['nt-steps','steps'],['nt-oven','oven'],['nt-fold','fold'],['nt-sd','sd'],['nt-sa','sa']].forEach(function(p){var el=$('#'+p[0]);if(!el)return;el.checked=!!NT[p[1]];el.onchange=async function(){
-  if(p[1]==='on'){if(this.checked){if(!(await permOk(true))){this.checked=false;NT.on=false;toast('Разреши известията: Настройки на iPhone → Самун → Известия');save();ntState();return}NT.on=true}else{NT.on=false;await cancelRange(1000,9999)}}
+  if(p[1]==='on'){if(this.checked){if(!(await permOk(true))){this.checked=false;NT.on=false;toast(permMsg());save();ntState();return}NT.on=true}else{NT.on=false;await cancelRange(1000,9999)}}
   else NT[p[1]]=this.checked;
   save();ntState();ntList();if(p[1]==='sd'||p[1]==='sa'||p[1]==='on')starterSchedule()}});
  $('#nt-warn').value=String(NT.warn||0);$('#nt-warn').onchange=function(){NT.warn=parseInt(this.value)||0;save()};
  $('#nt-sdt').value=NT.sdt||'09:00';$('#nt-sdt').onchange=function(){NT.sdt=this.value;save();starterSchedule()};
  $('#nt-sah').value=NT.sah||12;$('#nt-sah').onchange=function(){NT.sah=n(this.value)||12;save();starterSchedule()};
- $('#nt-test').onclick=async function(){if(!(await permOk(true))){toast('Разреши известията: Настройки на iPhone → Самун');return}
+ $('#nt-test').onclick=async function(){if(!(await permOk(true))){toast(permMsg());return}
   if(await sched([{id:9000,title:'Самун',body:'Известията работят ✅',schedule:{at:new Date(Date.now()+5000)}}]))toast('Ще получиш известие след 5 секунди. Може да заключиш екрана.')};
  $('#nt-cancel').onclick=async function(){await cancelRange(1000,9999);toast('Всички чакащи известия са отказани');ntList()};
  $('#nt-plan').onclick=function(){schedulePlan(getXs(),bkRead(),$('#nm').value.trim())};
@@ -1126,7 +1132,7 @@ function ntBind(){
  var qa=$('#qa'),oqa=qa.onclick;qa.onclick=function(){oqa&&oqa.apply(this,arguments);setTimeout(starterSchedule,80)};
  $('#list').addEventListener('click',function(e){var d=e.target.dataset;if(!d.nt)return;var b=S.breads.find(function(x){return x.id==d.nt});if(b)schedulePlan(b.xs||[],b.bake,b.name)});
  ntState();ntList();starterSchedule()}
-var LIVE=P('LiveActivity');if(LIVE)document.documentElement.classList.add('live');
+var LIVE=null;
 function liveItems(){var now=Date.now(),nm=$('#nm').value.trim()||'Самун',ev=anchorEvents(planEvents(xsAll(),bkRead(),nm),$('#nt-day').value);
  return ev.filter(function(e){return e.at>now-30000}).slice(0,4).map(function(e){return{label:e.label,detail:e.deg||'',at:String(e.at)}})}
 async function liveStart(manual){if(!LIVE)return;
@@ -1139,7 +1145,9 @@ async function liveEnd(){if(!LIVE)return;try{await LIVE.end()}catch(e){}NT.liveO
 function liveInit(){if(!LIVE)return;var ck=$('#nt-live');if(ck){ck.checked=NT.live!==false;ck.onchange=function(){NT.live=this.checked;save()}}
  $('#lv-start').onclick=function(){liveStart(true)};$('#lv-end').onclick=liveEnd;$('#td-live').onclick=function(){liveStart(true)};
  document.addEventListener('visibilitychange',function(){if(!document.hidden&&NT.liveOn&&NT.live!==false)liveStart(false)})}
-if(NATIVE){ntBind();liveInit()}
+if(NATIVE){ntBind();
+ (async function(){var pr=null;try{pr=CAP.registerPlugin?CAP.registerPlugin('LiveActivity'):null}catch(e){}if(!pr)return;
+  try{await pr.isAvailable();LIVE=pr;document.documentElement.classList.add('live');liveInit();ntDiag()}catch(e){}})()}
 
 /* ---------- Днес ---------- */
 function fmtHMS(ms){var t=Math.max(0,Math.round(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),sc=t%60;return h+':'+pad(m)+':'+pad(sc)}
@@ -1165,7 +1173,7 @@ function tick(){var now=Date.now(),ev=anchorEvents(planEvents(xsAll(),bkRead(),'
  todayRender()}
 $('#td-new').onclick=function(){var e=$('#nm');e.scrollIntoView({behavior:'smooth',block:'center'});e.focus()};
 $('#td-st').onclick=function(){document.querySelector('nav button[data-t=s]').click();window.scrollTo(0,0)};
-window.APP_VER='2.4 · 01.12.2026';var av=$('#app-ver');if(av)av.textContent=APP_VER+(NATIVE?' · iPhone':' · уеб');
+window.APP_VER='2.5 · 02.12.2026';var av=$('#app-ver');if(av)av.textContent=APP_VER+(NATIVE?' · iPhone':' · уеб');
 tick();setInterval(tick,1000);document.addEventListener('visibilitychange',tick);
 ['input','change','click'].forEach(function(ev){document.querySelector('#t-b').addEventListener(ev,function(){setTimeout(tick,60)})});
 
@@ -1196,6 +1204,29 @@ window.bars=function(v,l){var h=120,w=Math.max(v.length*38+16,240),m=Math.max.ap
  v.forEach(function(x,i){var bh=Math.max(2,Math.round(x/m*h)),cx=i*38+24;o+='<rect x="'+(cx-14)+'" y="'+(h-bh+14)+'" width="28" height="'+bh+'" rx="8" fill="url(#bgr)"/><text x="'+cx+'" y="'+(h-bh+9)+'" font-size="11" font-weight="600" text-anchor="middle" fill="currentColor">'+(Math.round(x*10)/10)+'</text><text x="'+cx+'" y="'+(h+32)+'" font-size="10" text-anchor="middle" fill="currentColor" opacity=".6">'+esc(l[i])+'</text>'});
  if(v.length>1){var ya=14+h-avg/m*h;o+='<line x1="0" x2="'+w+'" y1="'+ya+'" y2="'+ya+'" stroke="var(--ac)" stroke-dasharray="4 4" opacity=".7"/><text x="'+(w-4)+'" y="'+(ya-4)+'" font-size="10" text-anchor="end" fill="var(--ac)">ср. '+(Math.round(avg*10)/10)+'</text>'}
  return o+'</svg></div>'};
+/* ---------- надеждно запазване на черновата ---------- */
+var formCard=$('#nm').closest('.c');
+['input','change'].forEach(function(ev){formCard.addEventListener(ev,function(){window.draftDirty=true})});
+formCard.addEventListener('click',function(e){var id=e.target.id;if(id==='sv'||id==='sr'||id==='rst')return;window.draftDirty=true});
+var _dss=draftSaveSoon;draftSaveSoon=function(){window.draftDirty=true;_dss()};
+var _dc2=draftClear;draftClear=function(){window.draftDirty=false;_dc2()};
+function flushDraft(){if(window.draftDirty){try{draftSave()}catch(e){}}}
+document.addEventListener('visibilitychange',function(){if(document.hidden)flushDraft()});
+window.addEventListener('pagehide',flushDraft);
+var FS=P('Filesystem');
+if(FS){
+ window.draftReady=false;var safety=setTimeout(function(){window.draftReady=true},3000);
+ var wr=function(name,text,tsKey){var ts=Date.now();try{localStorage.setItem(tsKey,String(ts))}catch(e){}return FS.writeFile({path:name,data:JSON.stringify({ts:ts,v:text}),directory:'DATA',encoding:'utf8'}).catch(function(){})};
+ var rdf=async function(name){try{var r=await FS.readFile({path:name,directory:'DATA',encoding:'utf8'});return JSON.parse(r.data)}catch(e){return null}};
+ var _ds=draftSave;draftSave=function(){_ds();if(!window.draftReady)return;var v=localStorage.getItem('samun-draft');if(v!==null)wr('samun-draft.json',v,'samun-draft-ts')};
+ var _dc=draftClear;draftClear=function(){_dc();try{localStorage.removeItem('samun-draft-ts')}catch(e){}FS.deleteFile({path:'samun-draft.json',directory:'DATA'}).catch(function(){})};
+ var _sv0=save;save=function(){_sv0();var v=localStorage.getItem('samun');if(v!==null)wr('samun-data.json',v,'samun-ts')};
+ (async function(){var changed=false,pairs=[['samun','samun-ts','samun-data.json'],['samun-draft','samun-draft-ts','samun-draft.json']];
+  for(var i=0;i<pairs.length;i++){var k=pairs[i][0],tk=pairs[i][1],fn=pairs[i][2],f=await rdf(fn),lts=parseInt(localStorage.getItem(tk))||0;
+   if(f&&f.v&&f.ts>lts){try{localStorage.setItem(k,f.v);localStorage.setItem(tk,String(f.ts));changed=true}catch(e){}}
+   else if(!f&&k==='samun'&&localStorage.getItem(k)!==null)wr(fn,localStorage.getItem(k),tk)}
+  if(changed&&!sessionStorage.getItem('recovered')){window.draftReady=false;sessionStorage.setItem('recovered','1');location.reload()}else{clearTimeout(safety);window.draftReady=true}})()}
+
 })();
 </script>
 </body>
