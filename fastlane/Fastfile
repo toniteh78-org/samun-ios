@@ -1,12 +1,14 @@
 default_platform(:ios)
 
 platform :ios do
-  desc "Build the Capacitor iOS app and upload it to TestFlight"
-  lane :beta do
+  # Shared by both lanes. live: true also builds and signs the Live Activity extension.
+  private_lane :build_and_upload do |options|
+    live   = options[:live] == true
     root   = File.expand_path("..", __dir__)
     bundle = ENV["BUNDLE_ID"]
     team   = ENV["TEAMID"]
     owner  = ENV["GITHUB_REPOSITORY_OWNER"]
+    ext_id = "#{bundle}.live"
     UI.user_error!("BUNDLE_ID is missing") if bundle.to_s.empty?
     UI.user_error!("TEAMID is missing") if team.to_s.empty?
 
@@ -22,11 +24,12 @@ platform :ios do
     setup_ci
 
     # Same Match-Secrets repository that Trio / iAPS / Loop use.
-    # match reuses the existing certificate and adds ONE new profile for this bundle id.
+    # match reuses the existing certificate and adds one profile per bundle id of THIS app.
     # Nothing is deleted (this file never runs "match nuke").
+    ids = live ? [bundle, ext_id] : [bundle]
     match(
       type: "appstore",
-      app_identifier: bundle,
+      app_identifier: ids,
       team_id: team,
       git_url: "https://github.com/#{owner}/Match-Secrets",
       git_branch: ENV["MATCH_GIT_BRANCH"],
@@ -38,6 +41,7 @@ platform :ios do
 
     profile_name = ENV["sigh_#{bundle}_appstore_profile-name"]
     UI.user_error!("match did not return a profile name") if profile_name.to_s.empty?
+    profiles = { bundle => profile_name }
 
     ws   = "#{root}/ios/App/App.xcworkspace"
     proj = "#{root}/ios/App/App.xcodeproj"
@@ -53,6 +57,21 @@ platform :ios do
       bundle_identifier: bundle
     )
 
+    if live
+      live_profile = ENV["sigh_#{ext_id}_appstore_profile-name"]
+      UI.user_error!("match did not return a profile for #{ext_id}. Register this App ID in the Apple developer portal first.") if live_profile.to_s.empty?
+      profiles[ext_id] = live_profile
+      update_code_signing_settings(
+        use_automatic_signing: false,
+        path: proj,
+        team_id: team,
+        targets: ["SamunLive"],
+        code_sign_identity: "Apple Distribution",
+        profile_name: live_profile,
+        bundle_identifier: ext_id
+      )
+    end
+
     build_number = latest_testflight_build_number(
       api_key: api_key,
       app_identifier: bundle,
@@ -61,12 +80,14 @@ platform :ios do
     increment_build_number(xcodeproj: proj, build_number: build_number)
 
     project_args = File.exist?(ws) ? { workspace: ws } : { project: proj }
+    extra_args = live ? { xcargs: "CURRENT_PROJECT_VERSION=#{build_number} MARKETING_VERSION=1.0" } : {}
     build_app(
       **project_args,
+      **extra_args,
       scheme: "App",
       configuration: "Release",
       export_method: "app-store",
-      export_options: { provisioningProfiles: { bundle => profile_name } },
+      export_options: { provisioningProfiles: profiles },
       output_directory: "#{root}/build",
       clean: true
     )
@@ -76,5 +97,15 @@ platform :ios do
       app_identifier: bundle,
       skip_waiting_for_build_processing: true
     )
+  end
+
+  desc "Normal build to TestFlight"
+  lane :beta do
+    build_and_upload(live: false)
+  end
+
+  desc "Build with the Live Activity extension"
+  lane :live do
+    build_and_upload(live: true)
   end
 end
