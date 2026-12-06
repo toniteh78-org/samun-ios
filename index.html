@@ -357,7 +357,7 @@ var KIC={'Хляб':'bread','Питка':'pitka','Багета':'baguette','Кр
 function kindIc(k){return '<svg class="ic ic-k" aria-hidden="true"><use href="#ic-'+(KIC[k]||'bread')+'"/></svg>'}
 var STAGE={'Приготвяне на левейн':'lev','Автолиза':'mix','Ферментолиза':'mix','Начало на добавяне на кваса':'mix','Замесване':'mix','Добавяне на солта':'mix','Край на замесване':'mix','Lamination (Ламиниране)':'bulk','Stretch & Fold':'bulk','Coil Fold':'bulk','Топла ферментация':'bulk','Pre-shape (Преформиране)':'shape','Final Shape (Финално)':'shape','Прибиране в хладилник':'cold','Окръгляне':'shape','Отпускане':'bulk','Разточване':'shape','Финално отпускане':'bulk'};
 window.NP=(function(){var cache={};return function(n){var C=window.Capacitor;if(!C||!C.isNativePlatform||!C.isNativePlatform())return null;if(n in cache)return cache[n];var r=null;
- try{if(C.isPluginAvailable&&!C.isPluginAvailable(n))r=null;else if(C.registerPlugin)r=C.registerPlugin(n);else r=(C.Plugins&&C.Plugins[n])||null}catch(e){r=(C.Plugins&&C.Plugins[n])||null}
+ try{var inH=(C.PluginHeaders||[]).some(function(h){return h&&h.name===n});if(C.isPluginAvailable&&!C.isPluginAvailable(n)&&!inH)r=null;else if(C.registerPlugin)r=C.registerPlugin(n);else r=(C.Plugins&&C.Plugins[n])||null}catch(e){r=(C.Plugins&&C.Plugins[n])||null}
  cache[n]=r;return r}})();
 var EMO={'Приготвяне на левейн':'🫙','Автолиза':'🌾','Ферментолиза':'🫧','Начало на добавяне на кваса':'🥄','Замесване':'🥣','Добавяне на солта':'🧂','Край на замесване':'✅','Lamination (Ламиниране)':'🫓','Stretch & Fold':'🤲','Coil Fold':'🌀','Pre-shape (Преформиране)':'🤏','Final Shape (Финално)':'🥖','Топла ферментация':'☀️','Прибиране в хладилник':'❄️','Окръгляне':'⚪','Отпускане':'😌','Разточване':'📏','Финално отпускане':'😌'};
 function emo(n){return EMO[n]||'🔹'}
@@ -1112,7 +1112,8 @@ async function ntList(){var el=$('#nt-list');if(!el)return;var L=LN();if(!L){el.
  try{var p=await L.getPending(),a=(p.notifications||[]).filter(function(x){return x.schedule&&(x.schedule.at||x.schedule.on)}).sort(function(x,y){return new Date((x.schedule.at)||0)-new Date((y.schedule.at)||0)});
   el.innerHTML=a.length?'<b>Чакащи: '+a.length+'</b><br>'+a.slice(0,14).map(function(x){var w=x.schedule.at?new Date(x.schedule.at).toLocaleString('bg-BG',{weekday:'short',hour:'2-digit',minute:'2-digit'}):'всеки ден';return esc(w)+' — '+esc(x.title||'')+(x.body?' · '+esc(x.body):'')}).join('<br>')+(a.length>14?'<br>…':''):'Няма чакащи известия.'}catch(e){el.textContent='—'}}
 function ntDiag(){var el=$('#nt-diag');if(!el)return;var chk=function(n,l){return (P(n)?'✔ ':'✖ ')+l};
- el.textContent='Плъгини: '+[chk('LocalNotifications','известия'),chk('Haptics','вибрация'),chk('Filesystem','файлове'),chk('Share','споделяне'),chk('LiveActivity','Live')].join(' · ')}
+ var names=((CAP&&CAP.PluginHeaders)||[]).map(function(h){return h&&h.name}).filter(Boolean).sort();
+ el.innerHTML='Плъгини: '+[chk('LocalNotifications','известия'),chk('Haptics','вибрация'),chk('Filesystem','файлове'),chk('Share','споделяне'),(LIVE?'✔ ':'✖ ')+'Live'].join(' · ')+'<br><span style="font-size:11px">В билда: '+(names.length?esc(names.join(', ')):'—')+'</span>'}
 async function ntState(){ntDiag();var el=$('#nt-state');if(!el)return;if(!LN()){el.textContent='Известията не са налични.';return}var ok=await permOk(false);el.textContent=ok?'Разрешение: дадено ✅':'Разрешение: още не е дадено. Включи „Известията са включени“.'}
 function ntBind(){
  [['nt-on','on'],['nt-steps','steps'],['nt-oven','oven'],['nt-fold','fold'],['nt-sd','sd'],['nt-sa','sa']].forEach(function(p){var el=$('#'+p[0]);if(!el)return;el.checked=!!NT[p[1]];el.onchange=async function(){
