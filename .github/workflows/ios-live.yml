@@ -63,7 +63,6 @@ jobs:
 
       - name: Generate the iOS project from the web app (Capacitor)
         run: |
-          rm -rf www ios
           mkdir www
           cp index.html www/index.html
           echo '{"name":"samun","version":"1.0.0","private":true}' > package.json
@@ -80,6 +79,14 @@ jobs:
           ICON=ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
           if [ -f icon-1024.png ] && [ -f "$ICON" ]; then cp icon-1024.png "$ICON"; fi
           if [ -f splash-2732.png ]; then for f in ios/App/App/Assets.xcassets/Splash.imageset/*.png; do [ -f "$f" ] && cp splash-2732.png "$f"; done; fi
+
+      - name: Check that all Capacitor plugins are installed
+        run: |
+          cat package.json
+          for p in local-notifications haptics share filesystem; do
+            grep -q "@capacitor/$p" package.json || { echo "::error::Plugin @capacitor/$p is missing from this build"; exit 1; }
+          done
+          grep -n "pod " ios/App/Podfile || true
 
       - name: Add the Live Activity extension to the Xcode project
         run: |
@@ -397,7 +404,6 @@ jobs:
           grep -q 'customClass="MainViewController"' "$SB" || { echo "::error::Could not point the storyboard to MainViewController"; exit 1; }
           /usr/libexec/PlistBuddy -c "Add :NSSupportsLiveActivities bool true" ios/App/App/Info.plist
           bundle exec ruby native/add_live_activity.rb
-          npx cap sync ios
 
       - name: Build and upload to TestFlight (with Live Activity)
         run: bundle exec fastlane ios live
